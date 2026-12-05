@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>lnurlcash Price Aggregator</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --pink:   #2ee6a6;
+      --purple: #0fa3b1;
+      --cyan:   #ffd166;
+      --bg:     #080b0a;
+      --panel:  rgba(12, 18, 16, 0.90);
+      --border: rgba(255, 255, 255, 0.08);
+      --text:   #f0f3ff;
+      --muted:  #8892aa;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse 60% 50% at 10% 60%, rgba(15,163,177,.14) 0%, transparent 100%),
+        radial-gradient(ellipse 50% 40% at 85% 15%, rgba(46,230,166,.10) 0%, transparent 100%),
+        radial-gradient(ellipse 40% 40% at 60% 85%, rgba(255,209,102,.06) 0%, transparent 100%);
+    }
+
+    /* ── Header ── */
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(7, 8, 14, 0.75);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: .85rem 1.75rem;
+      display: flex; align-items: center; gap: .85rem;
+    }
+    header svg { height: 26px; width: 26px; }
+    header .brand { font-weight: 700; letter-spacing: .01em; }
+    header .title { font-size: .95rem; font-weight: 600; color: var(--text); }
+
+    /* ── Layout ── */
+    main {
+      max-width: 1280px; margin: 0 auto;
+      padding: 2rem 1.25rem;
+      display: flex; flex-direction: column; gap: 1.5rem;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.4rem 1.5rem;
+    }
+    .card-title {
+      font-size: .68rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .1em;
+      color: var(--muted); margin-bottom: 1.1rem;
+    }
+
+    /* ── Rates table ── */
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .82rem; white-space: nowrap; }
+
+    thead th {
+      padding: .4rem .8rem; text-align: right;
+      font-size: .67rem; font-weight: 500;
+      text-transform: uppercase; letter-spacing: .07em;
+      color: var(--muted); border-bottom: 1px solid var(--border);
+    }
+    thead th:first-child { text-align: left; }
+
+    tbody td {
+      padding: .55rem .8rem; text-align: right;
+      border-bottom: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+    tbody td:first-child { text-align: left; font-weight: 600; letter-spacing: .02em; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(255,255,255,.025); }
+
+    .stat { color: var(--cyan); font-weight: 500; }
+    .null { color: rgba(255,255,255,.18); }
+    .ts { font-size: .72rem; color: var(--muted); margin-top: .85rem; }
+    .ts b { color: var(--cyan); font-weight: 500; }
+
+    /* ── Conversion form ── */
+    .form-row { display: flex; gap: .75rem; flex-wrap: wrap; align-items: flex-end; }
+
+    .field { display: flex; flex-direction: column; gap: .35rem; }
+
+    label {
+      font-size: .67rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .09em; color: var(--muted);
+    }
+
+    input[type=number], select {
+      background: rgba(255,255,255,.055);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: inherit; font-size: .9rem;
+      padding: .55rem .85rem;
+      outline: none;
+      transition: border-color .15s;
+    }
+    input[type=number] {
+      appearance: none;
+      -moz-appearance: textfield;
+      width: 145px;
+    }
+    input[type=number]::-webkit-outer-spin-button,
+    input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      cursor: pointer; min-width: 100px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238892aa' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right .75rem center;
+      padding-right: 2rem;
+    }
+    input[type=number]:focus, select:focus { border-color: var(--pink); }
+    select option { background: #141520; }
+
+    .btn {
+      background: linear-gradient(135deg, var(--pink) 0%, var(--purple) 100%);
+      border: none; border-radius: 8px;
+      color: #06100c; cursor: pointer;
+      font-family: inherit; font-size: .9rem; font-weight: 600;
+      padding: .56rem 1.5rem;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .35; cursor: default; transform: none; }
+
+    /* ── Bottom grid ── */
+    .bottom-grid {
+      display: grid; gap: 1.5rem;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 760px) {
+      .bottom-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* ── Result ── */
+    .result {
+      display: none; margin-top: 1.25rem;
+      padding: 1rem 1.25rem;
+      border-radius: 10px;
+      background: rgba(255,209,102,.05);
+      border: 1px solid rgba(255,209,102,.2);
+    }
+    .result.err {
+      background: rgba(46,230,166,.05);
+      border-color: rgba(46,230,166,.25);
+    }
+    .result-row { display: flex; align-items: center; gap: .75rem; }
+    .result-sats { font-size: 1.8rem; font-weight: 700; color: var(--cyan); line-height: 1; }
+    .result-sats .unit { font-size: 1rem; font-weight: 400; margin-left: .35rem; color: var(--muted); }
+    .result.err .result-sats { font-size: 1rem; color: var(--pink); }
+    .result.err .result-sats .unit { display: none; }
+    .result.err .copy-btn { display: none; }
+    .result-sub { font-size: .78rem; color: var(--muted); margin-top: .45rem; }
+
+    .copy-btn {
+      background: rgba(255,255,255,.07);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      cursor: pointer; padding: .3rem .45rem;
+      line-height: 0; transition: background .15s, color .15s;
+      flex-shrink: 0;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,.12); color: var(--text); }
+    .copy-btn.copied { color: var(--cyan); border-color: rgba(255,209,102,.4); }
+
+    /* ── API reference card ── */
+    .api-desc { font-size: .82rem; color: var(--muted); margin-bottom: 1rem; line-height: 1.5; }
+    .api-endpoints { display: flex; flex-direction: column; gap: .4rem; margin-bottom: 1.1rem; }
+    .api-endpoints code {
+      font-family: ui-monospace, 'Cascadia Code', 'Fira Code', monospace;
+      font-size: .8rem; color: var(--cyan);
+      background: rgba(255,209,102,.07);
+      border: 1px solid rgba(255,209,102,.12);
+      border-radius: 6px; padding: .3rem .65rem; display: block;
+    }
+    .api-doc-links { display: flex; gap: .65rem; flex-wrap: wrap; }
+    .api-doc-links a {
+      font-size: .8rem; font-weight: 500;
+      color: var(--muted); text-decoration: none;
+      border: 1px solid var(--border);
+      border-radius: 6px; padding: .3rem .75rem;
+      transition: color .15s, border-color .15s;
+    }
+    .api-doc-links a:hover { color: var(--text); border-color: rgba(255,255,255,.2); }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 1.75rem 1.75rem 2rem;
+      text-align: center;
+    }
+    .footer-links {
+      display: flex; flex-wrap: wrap; gap: .4rem 1.4rem;
+      justify-content: center; margin-bottom: .85rem;
+    }
+    .footer-links a {
+      color: var(--muted); font-size: .82rem;
+      text-decoration: none; transition: color .15s;
+    }
+    .footer-links a:hover { color: var(--text); }
+    .footer-copy { font-size: .7rem; color: rgba(255,255,255,.22); }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0f1a16"/><path d="M36 6 14 36h15l-3 22 24-32H35z" fill="#2ee6a6"/></svg>
+  <span class="title"><span class="brand">lnurlcash</span> &middot; Price Aggregator</span>
+</header>
+
+<main>
+  <!-- Rates table -->
+  <div class="card">
+    <div class="card-title">BTC Prices</div>
+    <div class="table-scroll" id="table-wrap">
+      <p style="color:var(--muted);font-size:.85rem;padding:.5rem 0">Loading…</p>
+    </div>
+    <div class="ts" id="ts-line"></div>
+  </div>
+
+  <div class="bottom-grid">
+    <!-- Converter -->
+    <div class="card">
+      <div class="card-title">Convert to Satoshis</div>
+      <div class="form-row">
+        <div class="field">
+          <label for="amt">Amount</label>
+          <input id="amt" type="number" placeholder="500" min="0" step="any">
+        </div>
+        <div class="field">
+          <label for="cur">Currency</label>
+          <select id="cur"></select>
+        </div>
+        <div class="field" style="justify-content:flex-end">
+          <button class="btn" id="cvt-btn" onclick="doConvert()">Convert</button>
+        </div>
+      </div>
+      <div class="result" id="result">
+        <div class="result-row">
+          <div class="result-sats" id="res-sats">
+            <span id="res-num"></span><span class="unit">sats</span>
+          </div>
+          <button class="copy-btn" id="copy-btn" onclick="copySats()" title="Copy integer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+          </button>
+        </div>
+        <div class="result-sub" id="res-sub"></div>
+      </div>
+    </div>
+
+    <!-- API reference -->
+    <div class="card">
+      <div class="card-title">API Reference</div>
+      <p class="api-desc">JSON API — no authentication required. All endpoints return cached data with sub-millisecond latency. From a terminal: <code style="color:var(--cyan)">curl -s HOST/</code></p>
+      <div class="api-endpoints">
+        <code>GET /rates</code>
+        <code>GET /rate/{currency}</code>
+        <code>GET /rate/{currency}/{amount}</code>
+      </div>
+      <div class="api-doc-links">
+        <a href="/docs">Swagger UI</a>
+        <a href="/redoc">ReDoc</a>
+        <a href="/openapi.json">OpenAPI JSON</a>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-links">
+    <a href="https://github.com/lnurlcash/price-aggregator" target="_blank" rel="noopener">Source</a>
+    <a href="https://github.com/lnurlcash" target="_blank" rel="noopener">GitHub</a>
+    <a href="/openapi.json">OpenAPI</a>
+  </div>
+  <div class="footer-copy">Released under the MIT License &middot; lnurlcash contributors</div>
+</footer>
+
+<script>
+  const N2  = new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const NI  = new Intl.NumberFormat('en-US');
+  let lastSats = null;
+  const INTERVAL = {{INTERVAL}};
+  const EXCHANGES = ['coinbase','kraken','bitfinex','bitstamp','binance','coinmate','gemini'];
+  const EX_HDR    = ['Coinbase','Kraken','Bitfinex','Bitstamp','Binance','Coinmate','Gemini'];
+
+  function fmtCell(v, cls) {
+    if (v == null) return `<td><span class="null">—</span></td>`;
+    const s = N2.format(v);
+    return cls ? `<td class="${cls}">${s}</td>` : `<td>${s}</td>`;
+  }
+
+  function renderTable(data) {
+    let h = '<table><thead><tr><th>Pair</th>'
+          + '<th>Median</th><th>Min</th><th>Max</th>';
+    for (const l of EX_HDR) h += `<th>${l}</th>`;
+    h += '</tr></thead><tbody>';
+    for (const [cur, ex] of Object.entries(data.rates)) {
+      h += `<tr><td>BTC/${cur}</td>`;
+      h += fmtCell(ex.median, 'stat') + fmtCell(ex.min, 'stat') + fmtCell(ex.max, 'stat');
+      for (const e of EXCHANGES) h += fmtCell(ex[e]);
+      h += '</tr>';
+    }
+    h += '</tbody></table>';
+    document.getElementById('table-wrap').innerHTML = h;
+  }
+
+  function populateCurrencies(data) {
+    const sel = document.getElementById('cur');
+    const prev = sel.value;
+    sel.innerHTML = '';
+    for (const c of Object.keys(data.rates)) {
+      const o = document.createElement('option');
+      o.value = o.textContent = c;
+      if (c === prev) o.selected = true;
+      sel.appendChild(o);
+    }
+  }
+
+  async function loadRates() {
+    try {
+      const r = await fetch('/rates');
+      if (!r.ok) {
+        document.getElementById('ts-line').textContent = 'Waiting for first fetch…';
+        return;
+      }
+      const data = await r.json();
+      renderTable(data);
+      populateCurrencies(data);
+      const ts = new Date(data.timestamp).toLocaleTimeString();
+      document.getElementById('ts-line').innerHTML =
+        `Updated <b>${ts}</b> · refreshes every ${INTERVAL}s`;
+    } catch {
+      document.getElementById('ts-line').textContent = 'Connection error';
+    }
+  }
+
+  async function doConvert() {
+    const amount   = document.getElementById('amt').value;
+    const currency = document.getElementById('cur').value;
+    if (!amount || +amount <= 0 || !currency) return;
+
+    const btn = document.getElementById('cvt-btn');
+    const res = document.getElementById('result');
+    btn.disabled = true;
+    res.style.display = 'none';
+
+    try {
+      const r    = await fetch(`/rate/${encodeURIComponent(currency)}/${encodeURIComponent(amount)}`);
+      const data = await r.json();
+      if (r.ok) {
+        lastSats = data.sats;
+        res.className = 'result';
+        document.getElementById('res-num').textContent  = NI.format(data.sats);
+        document.getElementById('res-sub').textContent  =
+          `${N2.format(+amount)} ${currency}  ·  1 BTC = ${N2.format(data.rate)} ${currency}`;
+      } else {
+        lastSats = null;
+        res.className = 'result err';
+        document.getElementById('res-sats').textContent = data.detail || 'Error';
+        document.getElementById('res-sub').textContent  = '';
+      }
+    } catch {
+      lastSats = null;
+      res.className = 'result err';
+      document.getElementById('res-sats').textContent = 'Request failed';
+      document.getElementById('res-sub').textContent  = '';
+    }
+
+    res.style.display = 'block';
+    btn.disabled = false;
+  }
+
+  function copySats() {
+    if (lastSats === null) return;
+    navigator.clipboard.writeText(String(lastSats)).then(() => {
+      const btn = document.getElementById('copy-btn');
+      btn.classList.add('copied');
+      btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+      }, 1500);
+    });
+  }
+
+  document.getElementById('amt').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doConvert();
+  });
+
+  loadRates();
+  setInterval(loadRates, Math.max(5, Math.min(INTERVAL, 60)) * 1000);
+</script>
+</body>
+</html>

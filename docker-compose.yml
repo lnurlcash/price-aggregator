@@ -1,0 +1,17 @@
+services:
+  price-aggregator:
+    build: .
+    image: ghcr.io/lnurlcash/price-aggregator:latest
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    # Uncomment to override the exchange config without rebuilding:
+    # volumes:
+    #   - ./exchanges.json:/exchanges.json:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
