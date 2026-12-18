@@ -1,7 +1,7 @@
 services:
   price-aggregator:
     build: .
-    image: ghcr.io/lnurlcash/price-aggregator:latest
+    image: lnurlcash/price-aggregator:latest
     ports:
       - "8000:8000"
     restart: unless-stopped

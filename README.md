@@ -110,10 +110,12 @@ cargo build --release  # optimized binary (LTO, codegen-units=1, stripped)
 ## CI / CD
 
 - **`ci.yml`** runs on every push and PR: rustfmt, clippy, and tests.
-- **`release.yml`** runs on `v*` tags. It tests, then builds a multi-arch image (amd64 and arm64),
-  pushes it to `ghcr.io/lnurlcash/price-aggregator` using the built-in `GITHUB_TOKEN`, and
-  creates a GitHub release.
+- **`release.yml`** runs on `vMAJOR.MINOR.PATCH` tags. It stamps the tag's version into
+  `Cargo.toml`/`Cargo.lock`, builds a `linux/amd64` image, pushes it to Docker Hub as
+  `lnurlcash/price-aggregator` (tags `X.Y.Z`, `X.Y`, `X`, `latest`), and creates a GitHub release
+  with auto-generated notes. It needs the repo secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`
+  (a Docker Hub access token).
 
 ```sh
-git tag v1.0.0 && git push origin v1.0.0
+make release VERSION=1.0.1   # tags v1.0.1 and pushes the tag
 ```

@@ -15,7 +15,8 @@ dev:
 	cargo run
 
 release:
-	cargo build --release
+	@test -n "$(VERSION)" || { echo "usage: make release VERSION=x.y.z"; exit 1; }
+	git tag "v$(VERSION)" && git push origin "v$(VERSION)"
 
 test:
 	cargo test
